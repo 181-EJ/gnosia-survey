@@ -1,0 +1,47 @@
+name: Generate survey thumbnail
+on:
+  push:
+    paths:
+      - '.github/workflows/survey-thumbnail.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pillow
+      - run: |
+          python - <<'PY'
+          import urllib.request,re,base64,io
+          from PIL import Image,ImageDraw,ImageFont
+          css=urllib.request.urlopen('https://cdn.jsdelivr.net/gh/181-EJ/gnosia-status@main/style.css').read().decode()
+          font=base64.b64decode(re.search(r'data:font/ttf;base64,([A-Za-z0-9+/=]+)',css)[1])
+          im=Image.new('RGB',(1200,630))
+          d=ImageDraw.Draw(im)
+          for y in range(630):
+            t=y/629
+            d.line((0,y,1200,y),fill=tuple(round(a+(b-a)*t)+(3 if y%6<2 else 0) for a,b in zip((165,175,179),(115,126,133))))
+          d.rectangle((48,48,1152,582),fill='#50545e',outline='#f4f7f8',width=3)
+          d.rectangle((56,56,1144,574),outline='#777e86',width=1)
+          def center(text,y,size,color,maxw=1030):
+            while True:
+              f=ImageFont.truetype(io.BytesIO(font),size)
+              b=d.textbbox((0,0),text,font=f)
+              if b[2]-b[0]<=maxw: break
+              size-=1
+            d.text((600-(b[2]+b[0])/2,y-(b[3]+b[1])/2),text,font=f,fill=color)
+          center('GNOSIA / PLAYER SURVEY',142,30,'#a6dce9')
+          center('グノーシア プレイヤー調査',247,70,'#ffffff')
+          d.line((110,315,1090,315),fill='#a6dce9',width=2)
+          center('プレイスタイル・乗員に関する全10問',387,39,'#ffffff')
+          center('回答・集計結果の閲覧',475,35,'#e4e987')
+          im.save('survey-og.png')
+          PY
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add survey-og.png
+          git diff --cached --quiet || git commit -m "Generate survey OGP thumbnail"
+          git push
